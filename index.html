@@ -53,7 +53,7 @@
       <button id="preview" class="main">▶ 구간 재생</button>
       <button id="setStart">시작 지정 (I)</button><input type="number" id="start" step="0.1" min="0" value="0">
       <button id="setEnd">끝 지정 (O)</button><input type="number" id="end" step="0.1" min="0" value="0">
-      <label>속도 <select id="speed"><option value="0.5">0.5배</option><option value="0.75">0.75배</option><option value="1" selected>1배</option><option value="1.25">1.25배</option><option value="1.5">1.5배</option><option value="2">2배</option><option value="3">3배</option></select></label>
+      <label>속도 <input type="number" id="speed" min="0.5" max="3" step="0.05" value="1">배</label>
       <button id="cut" class="main">✂ 자르기</button>
     </div>
   </div>
@@ -170,8 +170,10 @@ player.onseeked = paint;
 player.ontimeupdate = () => { paint(); if (stopAt !== null && player.currentTime >= stopAt) { player.pause(); stopAt = null; } };
 $("setStart").onclick = () => { $("start").value = player.currentTime.toFixed(1); paint(); };
 $("setEnd").onclick = () => { $("end").value = player.currentTime.toFixed(1); paint(); };
-$("preview").onclick = () => { if (current) { player.currentTime = +$("start").value; player.playbackRate = +$("speed").value; stopAt = +$("end").value; player.play(); } };
-$("speed").onchange = () => player.playbackRate = +$("speed").value;
+$("preview").onclick = () => { if (current) { player.currentTime = +$("start").value; player.playbackRate = rate(); stopAt = +$("end").value; player.play(); } };
+// 0.5~3배 사이로 맞춘다
+const rate = () => Math.round(Math.min(Math.max(+$("speed").value || 1, .5), 3) * 100) / 100;
+$("speed").onchange = () => player.playbackRate = $("speed").value = rate();
 document.onkeydown = e => {
   if (e.target.matches("input,select")) return;
   if (e.code === "KeyI") $("setStart").click();
@@ -181,7 +183,7 @@ document.onkeydown = e => {
 $("cut").onclick = () => {
   const start = +$("start").value, end = +$("end").value;
   if (!current || !(start >= 0 && end > start)) return $("status").textContent = "영상을 고르고, 끝이 시작보다 뒤가 되게 지정해 주세요.";
-  clips.push({file: current, start, end, speed: +$("speed").value});
+  clips.push({file: current, start, end, speed: rate()});
   $("status").textContent = "";
   draw();
   $("timeline").scrollIntoView({behavior: "smooth", block: "nearest"});
