@@ -22,13 +22,11 @@
   footer{border-top:2px solid #343a4a;padding:8px 16px;flex:none}
   #timeline{display:flex;gap:8px;overflow-x:auto;min-height:190px;padding:8px 0}
   #timeline:empty::before{content:"✂ 자르기를 누르면 여기에 장면이 들어옵니다";flex:1;display:flex;align-items:center;justify-content:center;border:2px dashed #4a5166;border-radius:8px;color:#8b91a3;font-size:17px}
-  .clip{flex:0 0 180px;min-width:0;background:#1b1f2a;border:1px solid #7c3aed;border-radius:8px;padding:8px;cursor:grab}
+  .clip{flex:0 0 200px;min-width:0;background:#1b1f2a;border:1px solid #7c3aed;border-radius:8px;padding:8px;cursor:grab}
   .clip div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .muted{color:#8b91a3}
-  #viewer{position:fixed;inset:0;z-index:9;background:#000e;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px}
-  #viewer[hidden]{display:none}
-  #viewer video{flex:1;min-height:0;width:100%}
-  .clip video{display:block;width:100%;height:110px;flex:none;object-fit:contain;pointer-events:none}
+  .clip.playing{border-color:#10b981;box-shadow:0 0 0 2px #10b981}
+  .clip video{display:block;width:100%;height:240px;flex:none;object-fit:contain;pointer-events:none}
   #bar{position:relative;width:100%;height:110px;flex:none;background:#000;border-radius:8px;cursor:pointer;touch-action:none;user-select:none}
   #frames{display:flex;width:100%;height:100%;pointer-events:none}
   #range{position:absolute;top:0;bottom:0;background:#7c3aed44;border-block:3px solid #a78bfa;box-sizing:border-box;pointer-events:none}
@@ -78,10 +76,6 @@
   </div>
   <div id="timeline"></div>
 </footer>
-<div id="viewer" hidden>
-  <div class="row"><b id="viewing"></b><button id="close">✕ 닫기 (Esc)</button></div>
-  <video id="screen" playsinline></video>
-</div>
 <script>
 const $ = id => document.getElementById(id);
 const player = $("player");
@@ -225,6 +219,7 @@ function move(from, to) {
 }
 
 function draw() {
+  stopWatching();
   localStorage.setItem("clips", JSON.stringify(clips));
   $("total").textContent = clips.reduce((s, c) => s + (c.end - c.start) / (c.speed || 1), 0).toFixed(1) + "초";
   $("timeline").replaceChildren(...clips.map((c, i) => {
@@ -263,15 +258,18 @@ $("render").onclick = async () => {
   $("render").disabled = false;
 };
 
-// 타임라인 재생: 원본을 건드리지 않고 순서대로 이어서 보여준다
-const screen_ = $("screen"), song = new Audio();
+// 타임라인 재생: 카드 안에서 순서대로 이어서 보여준다
+const song = new Audio();
 let watching = 0;
 
 function stopWatching() {
   watching++;
-  screen_.pause();
   song.pause();
-  $("viewer").hidden = true;
+  [...$("timeline").children].forEach(card => {
+    card.classList.remove("playing");
+    card.querySelector("video").pause();
+  });
+  $("playAll").textContent = "▶ 전체 재생";
 }
 
 async function watch(order) {
@@ -279,8 +277,7 @@ async function watch(order) {
   stopWatching();
   const job = watching;
   player.pause();
-  $("viewer").hidden = false;
-  screen_.muted = !$("sound").checked;
+  $("playAll").textContent = "■ 정지";
   if ($("music").value) {
     song.src = media($("music").value);
     song.loop = true;
@@ -288,31 +285,25 @@ async function watch(order) {
     song.play().catch(() => {});
   }
   for (const i of order) {
-    const c = clips[i];
-    $("viewing").textContent = `${i + 1} / ${clips.length}`;
+    const c = clips[i], card = $("timeline").children[i], v = card.querySelector("video");
+    card.classList.add("playing");
+    card.scrollIntoView({behavior: "smooth", block: "nearest", inline: "nearest"});
+    v.muted = !$("sound").checked;
+    v.currentTime = c.start;
+    v.playbackRate = c.speed || 1;
+    await v.play().catch(() => {});
     await new Promise(done => {
-      screen_.onloadedmetadata = () => {
-        screen_.currentTime = c.start;
-        screen_.playbackRate = c.speed || 1;
-        screen_.play().catch(() => {});
-        const tick = () => {
-          if (job !== watching || screen_.ended || screen_.currentTime >= c.end) return done();
-          requestAnimationFrame(tick);
-        };
-        tick();
-      };
-      screen_.onerror = done;
-      screen_.src = media(c.file);
+      const tick = () => job !== watching || v.ended || v.error || v.currentTime >= c.end ? done() : requestAnimationFrame(tick);
+      tick();
     });
     if (job !== watching) return;
-    screen_.pause();
+    v.pause();
+    card.classList.remove("playing");
   }
-  song.pause();
+  stopWatching();
 }
 
-$("playAll").onclick = () => watch(clips.map((c, i) => i));
-$("close").onclick = stopWatching;
-screen_.onclick = () => screen_.paused ? screen_.play() : screen_.pause();
+$("playAll").onclick = () => $("playAll").textContent === "■ 정지" ? stopWatching() : watch(clips.map((c, i) => i));
 addEventListener("keydown", e => { if (e.key === "Escape") stopWatching(); });
 
 draw();
