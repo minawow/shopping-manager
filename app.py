@@ -13,6 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import refs
+
 BASE = Path(__file__).resolve().parent
 CONFIG = BASE / "설정.json"
 OUTPUT = BASE / "완성"
@@ -202,6 +204,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(BASE / "index.html")
         if url.path == "/api/list":
             return self.send_json(scan())
+        if url.path == "/api/refs":
+            return self.send_json(refs.read())
         if url.path == "/media":
             try:
                 return self.send_file(inside(parse_qs(url.query)["file"][0]))
@@ -251,6 +255,8 @@ class Handler(BaseHTTPRequestHandler):
                 if path:
                     set_folder(path)
                 return self.send_json(scan())
+            if self.path == "/api/refs":
+                return self.send_json(refs.start(data["channels"]))
             if self.path == "/api/script":
                 return self.send_json(script(data["text"]))
             if self.path == "/api/download":
