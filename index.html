@@ -15,6 +15,19 @@
   .page{flex:1;min-width:0}
   section[hidden]{display:none}
   h1{font-size:22px;margin:24px 28px 0;text-align:center}
+  .publish{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;padding:20px}
+  .card{flex:1;min-width:340px;border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+  .card h3{margin:4px 0;font-size:16px}
+  .chip i{display:inline-block;width:20px;height:20px;border-radius:6px;margin-right:6px;vertical-align:-4px;font:bold 11px/20px sans-serif;color:#fff;text-align:center}
+  .chip.on{border-color:var(--sun);background:var(--sun-soft);font-weight:bold}
+  #calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  #calendar span{text-align:center;color:var(--sub);font-size:12px}
+  #calendar button{border-radius:10px;padding:4px;min-height:62px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}
+  #calendar button.on{border:2px solid var(--sun);background:var(--sun-soft)}
+  #calendar em{font-style:normal;background:#ff7a45;color:#fff;border-radius:6px;padding:0 6px}
+  .stats div{flex:1;background:var(--soft);border-radius:12px;padding:10px;text-align:center}
+  .stats b{display:block;font-size:22px}
+  .item{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0;word-break:break-all}
   .script{display:flex;flex-direction:column;gap:12px;max-width:900px;margin:0 auto;padding:12px 28px 28px}
   textarea{width:100%;height:max(calc(100vh - 340px),260px);resize:vertical;border:1px solid var(--line);border-radius:16px;padding:18px 20px;font:16px/2.1 inherit;font-family:inherit;box-shadow:var(--shadow)}
   textarea:focus{outline:3px solid #ffc80066;border-color:var(--sun)}
@@ -70,6 +83,7 @@
   <button class="menu on" data-view="script">📝 원본영상 대본 보기</button>
   <button class="menu" data-view="source">🔍 소스 찾기</button>
   <button class="menu" data-view="edit">✂️ 영상 편집</button>
+  <button class="menu" data-view="publish">📅 콘텐츠 발행 관리</button>
   <div class="bottom">
     <span class="muted">소스 폴더</span>
     <span class="muted" id="folder"></span>
@@ -105,6 +119,28 @@
   </div>
   <div class="search"><span>🔗</span><input id="link" placeholder="마음에 드는 영상의 '링크 복사'를 여기에 붙여 넣기"><button id="get" class="main">⬇ 가져오기</button></div>
   <div id="getError" class="error" role="alert"></div>
+</div>
+</section>
+<section id="view-publish" hidden>
+<h1>콘텐츠 발행 관리</h1>
+<div class="publish">
+  <div class="card">
+    <h3>① 하나만 올릴 영상</h3>
+    <input id="pubTitle" placeholder="영상 제목">
+    <input id="pubText" placeholder="설명 · 해시태그">
+    <h3>② 올릴 곳</h3>
+    <div class="row" id="platforms" style="justify-content:flex-start"></div>
+    <h3>③ 날짜와 시간</h3>
+    <div class="row" style="justify-content:flex-start"><input type="date" id="pubDate"><input type="time" id="pubTime" value="20:00"><button id="pubAdd" class="main">＋ 일정에 넣기</button></div>
+    <div id="pubError" class="error" role="alert"></div>
+    <p class="muted">지금은 일정만 관리해요. 정한 시간에 자동으로 올라가지는 않아요.</p>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><button id="prevMonth">‹</button><h3 id="month"></h3><button id="nextMonth">›</button></div>
+    <div id="calendar"></div>
+    <div class="row stats"><div><b id="statCount">0</b><span>이 달 예약</span></div><div><b id="statPlatforms">0</b><span>올릴 곳</span></div></div>
+    <div id="dayList"></div>
+  </div>
 </div>
 </section>
 <section id="view-edit" hidden>
@@ -447,6 +483,75 @@ $("copy").onclick = async () => {
 
 draw();
 $("refresh").click();
+</script>
+<script>
+// 콘텐츠 발행 관리: 일정은 이 브라우저에만 저장한다
+(() => {
+  const PLATFORMS = [["유튜브","Y","#ff0000"],["인스타그램","I","#d62976"],["틱톡","T","#111"],["스레드","@","#333"],["페이스북","f","#1877f2"],["X","X","#000"],["네이버 클립","N","#03c75a"],["핀터레스트","P","#e60023"],["링크드인","in","#0a66c2"]];
+  const chosen = new Set(["유튜브", "인스타그램", "틱톡"]);
+  let items = JSON.parse(localStorage.getItem("schedule") || "[]");
+  const pad = n => String(n).padStart(2, "0");
+  const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  $("pubDate").value = key(new Date());
+
+  const chips = () => $("platforms").replaceChildren(...PLATFORMS.map(([name, letter, color]) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (chosen.has(name) ? " on" : "");
+    const icon = document.createElement("i");
+    icon.textContent = letter;
+    icon.style.background = color;
+    b.append(icon, name);
+    b.onclick = () => { chosen.has(name) ? chosen.delete(name) : chosen.add(name); chips(); };
+    return b;
+  }));
+
+  function calendar() {
+    const y = month.getFullYear(), m = month.getMonth(), prefix = `${y}-${pad(m + 1)}`;
+    $("month").textContent = `${y}년 ${m + 1}월`;
+    const cells = [..."일월화수목금토"].map(d => Object.assign(document.createElement("span"), {textContent: d}));
+    for (let i = 0; i < month.getDay(); i++) cells.push(document.createElement("span"));
+    for (let day = 1; day <= new Date(y, m + 1, 0).getDate(); day++) {
+      const date = `${prefix}-${pad(day)}`, count = items.filter(x => x.date === date).length;
+      const b = document.createElement("button");
+      b.textContent = day;
+      if (date === $("pubDate").value) b.className = "on";
+      if (count) b.append(Object.assign(document.createElement("em"), {textContent: count + "건"}));
+      b.onclick = () => { $("pubDate").value = date; calendar(); };
+      cells.push(b);
+    }
+    $("calendar").replaceChildren(...cells);
+    const mine = items.filter(x => x.date.startsWith(prefix));
+    $("statCount").textContent = mine.length;
+    $("statPlatforms").textContent = new Set(mine.flatMap(x => x.where)).size;
+    $("dayList").replaceChildren(...items.filter(x => x.date === $("pubDate").value).sort((a, b) => a.time.localeCompare(b.time)).map(x => {
+      const row = document.createElement("div");
+      row.className = "item";
+      const text = Object.assign(document.createElement("span"), {textContent: `${x.time}  ${x.title} · ${x.where.join(", ")}`});
+      const remove = Object.assign(document.createElement("button"), {textContent: "✕"});
+      remove.onclick = () => { items = items.filter(o => o !== x); save(); };
+      row.append(text, remove);
+      return row;
+    }));
+  }
+  const save = () => { localStorage.setItem("schedule", JSON.stringify(items)); calendar(); };
+
+  $("pubAdd").onclick = () => {
+    const title = $("pubTitle").value.trim(), date = $("pubDate").value, time = $("pubTime").value;
+    $("pubError").textContent = !title ? "영상 제목을 적어 주세요." : !chosen.size ? "올릴 곳을 하나 이상 골라 주세요." : !date || !time ? "날짜와 시간을 정해 주세요." : "";
+    if ($("pubError").textContent) return;
+    items.push({title, text: $("pubText").value, date, time, where: [...chosen]});
+    month = new Date(date + "T00:00");
+    month.setDate(1);
+    $("pubTitle").value = $("pubText").value = "";
+    save();
+  };
+  $("pubDate").onchange = () => { if ($("pubDate").value) { month = new Date($("pubDate").value + "T00:00"); month.setDate(1); } calendar(); };
+  $("prevMonth").onclick = () => { month.setMonth(month.getMonth() - 1); calendar(); };
+  $("nextMonth").onclick = () => { month.setMonth(month.getMonth() + 1); calendar(); };
+  chips();
+  calendar();
+})();
 </script>
 </body>
 </html>
