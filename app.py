@@ -116,6 +116,29 @@ def render(clips, music, keep_sound):
     return str(out)
 
 
+SITES = ("xiaohongshu.com", "xhslink.com", "douyin.com", "iesdouyin.com", "tiktok.com")
+
+
+def download(text):
+    """앱에서 '링크 복사'한 글에서 주소만 골라, 그 영상 하나를 소스 폴더에 받는다."""
+    found = re.search(r"https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+", text)
+    host = (urlparse(found[0]).hostname or "") if found else ""
+    if not any(host == s or host.endswith("." + s) for s in SITES):
+        raise ValueError("샤오홍슈, 더우인, 틱톡 영상 링크를 붙여 넣어 주세요.")
+    try:
+        done = subprocess.run(
+            ["yt-dlp", "--no-playlist", "--no-overwrites", "-S", "vcodec:h264", "--merge-output-format", "mp4",
+             "-P", str(folder()), "-o", "%(title).50s [%(id)s].%(ext)s", "--", found[0]],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"}, creationflags=NOWINDOW)
+    except FileNotFoundError:
+        raise ValueError("다운로드 도구(yt-dlp)가 이 컴퓨터에 없어요.")
+    except subprocess.TimeoutExpired:
+        raise ValueError("10분이 지나도 못 받았어요.")
+    if done.returncode:
+        raise ValueError("받지 못했어요: " + done.stderr.strip()[-300:])
+
+
 def pick_folder():
     code = ("import sys,tkinter as t,tkinter.filedialog as d;r=t.Tk();r.withdraw();"
             "r.attributes('-topmost',True);sys.stdout.buffer.write(d.askdirectory().encode())")
@@ -191,6 +214,9 @@ class Handler(BaseHTTPRequestHandler):
                 path = data.get("path") or pick_folder()
                 if path:
                     set_folder(path)
+                return self.send_json(scan())
+            if self.path == "/api/download":
+                download(data["text"])
                 return self.send_json(scan())
             if self.path == "/api/render":
                 return self.send_json({"file": render(data["clips"], data.get("music"), data.get("sound", True))})

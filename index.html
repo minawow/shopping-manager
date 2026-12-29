@@ -7,7 +7,7 @@
   body{margin:0;background:#0f1117;color:#e8eaf0;font:14px/1.5 "Malgun Gothic",sans-serif;display:flex;flex-direction:column;min-height:100vh}
   header{display:flex;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid #262a36}
   header b{font-size:17px;margin-right:auto}
-  main{flex:none;display:flex;height:max(calc(100vh - 250px),360px)}
+  main{flex:none;display:flex;height:max(calc(100vh - 300px),360px)}
   aside{width:210px;flex:none;overflow:auto;border-right:1px solid #262a36;padding:8px}
   aside button{display:block;width:100%;text-align:left;margin-bottom:4px;word-break:break-all}
   video{flex:1;height:100%;min-width:0;background:#000}
@@ -25,6 +25,9 @@
   .clip{flex:0 0 200px;min-width:0;background:#1b1f2a;border:1px solid #7c3aed;border-radius:8px;padding:8px;cursor:grab}
   .clip div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .muted{color:#8b91a3}
+  .fetch{justify-content:flex-start;padding:8px 16px;border-bottom:1px solid #262a36}
+  #word{width:220px}
+  #link{flex:1;min-width:260px}
   .clip.playing{border-color:#10b981;box-shadow:0 0 0 2px #10b981}
   .clip video{display:block;width:100%;height:240px;flex:none;object-fit:contain;pointer-events:none}
   #bar{position:relative;width:100%;height:110px;flex:none;background:#000;border-radius:8px;cursor:pointer;touch-action:none;user-select:none}
@@ -42,6 +45,15 @@
   <button id="pick">소스 폴더 선택</button>
   <button id="refresh">새로고침</button>
 </header>
+<div class="row fetch">
+  <input id="word" placeholder="상품 검색어 (예: 地板修补蜡笔)">
+  <button data-search="https://translate.google.com/?sl=ko&tl=zh-CN&text=">중국어로 번역</button>
+  <button data-search="https://www.xiaohongshu.com/search_result?keyword=">샤오홍슈 검색</button>
+  <button data-search="https://www.douyin.com/search/">더우인 검색</button>
+  <button data-search="https://www.tiktok.com/search/video?q=">틱톡 검색</button>
+  <input id="link" placeholder="마음에 드는 영상의 '링크 복사'를 여기에 붙여 넣기">
+  <button id="get" class="main">⬇ 가져오기</button>
+</div>
 <main>
   <aside id="files"></aside>
   <video id="player" controls muted></video>
@@ -305,6 +317,27 @@ async function watch(order) {
 
 $("playAll").onclick = () => $("playAll").textContent === "■ 정지" ? stopWatching() : watch(clips.map((c, i) => i));
 addEventListener("keydown", e => { if (e.key === "Escape") stopWatching(); });
+
+document.querySelectorAll("[data-search]").forEach(b => b.onclick = () => {
+  const word = $("word").value.trim();
+  if (!word) return $("word").focus();
+  window.open(b.dataset.search + encodeURIComponent(word), "_blank", "noopener");
+});
+
+$("get").onclick = async () => {
+  if (!$("link").value.trim()) return $("link").focus();
+  $("get").disabled = true;
+  $("get").textContent = "받는 중…";
+  try {
+    show(await api("/api/download", {text: $("link").value}));
+    $("link").value = "";
+    $("get").textContent = "⬇ 가져오기";
+  } catch (e) {
+    alert(e.message);
+    $("get").textContent = "⬇ 가져오기";
+  }
+  $("get").disabled = false;
+};
 
 draw();
 $("refresh").click();
