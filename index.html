@@ -42,7 +42,7 @@
 </header>
 <main>
   <aside id="files"></aside>
-  <video id="player" controls></video>
+  <video id="player" controls muted></video>
 </main>
 <div class="panel">
     <div id="bar" title="누르면 그 위치로, 보라색 손잡이를 끌면 시작·끝이 바뀝니다">
@@ -60,7 +60,7 @@
   <div class="row" style="justify-content:flex-start">
     <span>타임라인 <span class="muted" id="total">0.0초</span></span>
     <label>음악 <select id="music"></select></label>
-    <label><input type="checkbox" id="sound" checked> 원본 소리</label>
+    <label><input type="checkbox" id="sound"> 원본 소리</label>
     <button id="render" class="main">합치기</button>
     <span id="status"></span>
   </div>
