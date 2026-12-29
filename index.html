@@ -22,9 +22,12 @@
   footer{border-top:2px solid #343a4a;padding:8px 16px;flex:none}
   #timeline{display:flex;gap:8px;overflow-x:auto;min-height:190px;padding:8px 0}
   #timeline:empty::before{content:"✂ 자르기를 누르면 여기에 장면이 들어옵니다";flex:1;display:flex;align-items:center;justify-content:center;border:2px dashed #4a5166;border-radius:8px;color:#8b91a3;font-size:17px}
-  .clip{flex:0 0 150px;min-width:0;background:#1b1f2a;border:1px solid #7c3aed;border-radius:8px;padding:8px;cursor:grab}
+  .clip{flex:0 0 180px;min-width:0;background:#1b1f2a;border:1px solid #7c3aed;border-radius:8px;padding:8px;cursor:grab}
   .clip div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .muted{color:#8b91a3}
+  #viewer{position:fixed;inset:0;z-index:9;background:#000e;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px}
+  #viewer[hidden]{display:none}
+  #viewer video{flex:1;min-height:0;width:100%}
   .clip video{display:block;width:100%;height:110px;flex:none;object-fit:contain;pointer-events:none}
   #bar{position:relative;width:100%;height:110px;flex:none;background:#000;border-radius:8px;cursor:pointer;touch-action:none;user-select:none}
   #frames{display:flex;width:100%;height:100%;pointer-events:none}
@@ -69,11 +72,16 @@
     <span>타임라인 <span class="muted" id="total">0.0초</span></span>
     <label>음악 <select id="music"></select></label>
     <label><input type="checkbox" id="sound"> 원본 소리</label>
+    <button id="playAll">▶ 전체 재생</button>
     <button id="render" class="main">합치기</button>
     <span id="status"></span>
   </div>
   <div id="timeline"></div>
 </footer>
+<div id="viewer" hidden>
+  <div class="row"><b id="viewing"></b><button id="close">✕ 닫기 (Esc)</button></div>
+  <video id="screen" playsinline></video>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 const player = $("player");
@@ -229,7 +237,7 @@ function draw() {
     time.className = "muted";
     time.textContent = `${c.start.toFixed(1)} ~ ${c.end.toFixed(1)}초 · ${+(c.speed || 1).toFixed(2)}배 → ${((c.end - c.start) / (c.speed || 1)).toFixed(1)}초`;
     const tools = document.createElement("div");
-    for (const [label, action] of [["◀", () => move(i, i - 1)], ["▶", () => move(i, i + 1)], ["✕", () => { clips.splice(i, 1); draw(); }]]) {
+    for (const [label, action] of [["▶ 재생", () => watch([i])], ["←", () => move(i, i - 1)], ["→", () => move(i, i + 1)], ["✕", () => { clips.splice(i, 1); draw(); }]]) {
       const b = document.createElement("button");
       b.textContent = label;
       b.onclick = action;
@@ -254,6 +262,58 @@ $("render").onclick = async () => {
     .then(d => $("status").textContent = "완성: " + d.file));
   $("render").disabled = false;
 };
+
+// 타임라인 재생: 원본을 건드리지 않고 순서대로 이어서 보여준다
+const screen_ = $("screen"), song = new Audio();
+let watching = 0;
+
+function stopWatching() {
+  watching++;
+  screen_.pause();
+  song.pause();
+  $("viewer").hidden = true;
+}
+
+async function watch(order) {
+  if (!order.length) return $("status").textContent = "타임라인이 비어 있어요.";
+  stopWatching();
+  const job = watching;
+  player.pause();
+  $("viewer").hidden = false;
+  screen_.muted = !$("sound").checked;
+  if ($("music").value) {
+    song.src = media($("music").value);
+    song.loop = true;
+    song.volume = .35;
+    song.play().catch(() => {});
+  }
+  for (const i of order) {
+    const c = clips[i];
+    $("viewing").textContent = `${i + 1} / ${clips.length}`;
+    await new Promise(done => {
+      screen_.onloadedmetadata = () => {
+        screen_.currentTime = c.start;
+        screen_.playbackRate = c.speed || 1;
+        screen_.play().catch(() => {});
+        const tick = () => {
+          if (job !== watching || screen_.ended || screen_.currentTime >= c.end) return done();
+          requestAnimationFrame(tick);
+        };
+        tick();
+      };
+      screen_.onerror = done;
+      screen_.src = media(c.file);
+    });
+    if (job !== watching) return;
+    screen_.pause();
+  }
+  song.pause();
+}
+
+$("playAll").onclick = () => watch(clips.map((c, i) => i));
+$("close").onclick = stopWatching;
+screen_.onclick = () => screen_.paused ? screen_.play() : screen_.pause();
+addEventListener("keydown", e => { if (e.key === "Escape") stopWatching(); });
 
 draw();
 $("refresh").click();
