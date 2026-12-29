@@ -53,6 +53,7 @@
       <button id="preview" class="main">▶ 구간 재생</button>
       <button id="setStart">시작 지정 (I)</button><input type="number" id="start" step="0.1" min="0" value="0">
       <button id="setEnd">끝 지정 (O)</button><input type="number" id="end" step="0.1" min="0" value="0">
+      <label>속도 <select id="speed"><option value="0.5">0.5배</option><option value="0.75">0.75배</option><option value="1" selected>1배</option><option value="1.25">1.25배</option><option value="1.5">1.5배</option><option value="2">2배</option><option value="3">3배</option></select></label>
       <button id="cut" class="main">✂ 자르기</button>
     </div>
   </div>
@@ -169,7 +170,8 @@ player.onseeked = paint;
 player.ontimeupdate = () => { paint(); if (stopAt !== null && player.currentTime >= stopAt) { player.pause(); stopAt = null; } };
 $("setStart").onclick = () => { $("start").value = player.currentTime.toFixed(1); paint(); };
 $("setEnd").onclick = () => { $("end").value = player.currentTime.toFixed(1); paint(); };
-$("preview").onclick = () => { if (current) { player.currentTime = +$("start").value; stopAt = +$("end").value; player.play(); } };
+$("preview").onclick = () => { if (current) { player.currentTime = +$("start").value; player.playbackRate = +$("speed").value; stopAt = +$("end").value; player.play(); } };
+$("speed").onchange = () => player.playbackRate = +$("speed").value;
 document.onkeydown = e => {
   if (e.target.matches("input,select")) return;
   if (e.code === "KeyI") $("setStart").click();
@@ -179,7 +181,7 @@ document.onkeydown = e => {
 $("cut").onclick = () => {
   const start = +$("start").value, end = +$("end").value;
   if (!current || !(start >= 0 && end > start)) return $("status").textContent = "영상을 고르고, 끝이 시작보다 뒤가 되게 지정해 주세요.";
-  clips.push({file: current, start, end});
+  clips.push({file: current, start, end, speed: +$("speed").value});
   $("status").textContent = "";
   draw();
   $("timeline").scrollIntoView({behavior: "smooth", block: "nearest"});
@@ -193,7 +195,7 @@ function move(from, to) {
 
 function draw() {
   localStorage.setItem("clips", JSON.stringify(clips));
-  $("total").textContent = clips.reduce((s, c) => s + c.end - c.start, 0).toFixed(1) + "초";
+  $("total").textContent = clips.reduce((s, c) => s + (c.end - c.start) / (c.speed || 1), 0).toFixed(1) + "초";
   $("timeline").replaceChildren(...clips.map((c, i) => {
     const card = document.createElement("div");
     card.className = "clip";
@@ -202,7 +204,7 @@ function draw() {
     name.textContent = `${i + 1}. ${c.file.split("/").pop()}`;
     const time = document.createElement("div");
     time.className = "muted";
-    time.textContent = `${c.start.toFixed(1)} ~ ${c.end.toFixed(1)}초`;
+    time.textContent = `${c.start.toFixed(1)} ~ ${c.end.toFixed(1)}초 · ${c.speed || 1}배`;
     const tools = document.createElement("div");
     for (const [label, action] of [["◀", () => move(i, i - 1)], ["▶", () => move(i, i + 1)], ["✕", () => { clips.splice(i, 1); draw(); }]]) {
       const b = document.createElement("button");

@@ -85,12 +85,15 @@ def render(clips, music, keep_sound):
             start, end = float(clip["start"]), float(clip["end"])
             if not 0 <= start < end:
                 raise ValueError("시작과 끝 시간을 확인해 주세요.")
+            speed = float(clip.get("speed") or 1)
+            if not 0.5 <= speed <= 3:
+                raise ValueError("속도는 0.5배에서 3배까지예요.")
             args = ["-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(src)]
             sound = keep_sound and has_audio(src)
             if not sound:
                 args += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
-            args += ["-map", "0:v:0", "-map", "0:a:0" if sound else "1:a:0", "-vf", fit,
-                     "-af", "apad", "-shortest", "-c:v", "libx264", "-preset", "veryfast",
+            args += ["-map", "0:v:0", "-map", "0:a:0" if sound else "1:a:0", "-vf", f"setpts=PTS/{speed},{fit}",
+                     "-af", f"atempo={speed if sound else 1},apad", "-shortest", "-c:v", "libx264", "-preset", "veryfast",
                      "-crf", "20", "-c:a", "aac", "-ar", "44100", "-ac", "2", str(tmp / f"{i:03}.mp4")]
             ffmpeg(*args)
         listing = tmp / "list.txt"
