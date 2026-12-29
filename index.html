@@ -237,7 +237,7 @@ function draw() {
     time.className = "muted";
     time.textContent = `${c.start.toFixed(1)} ~ ${c.end.toFixed(1)}초 · ${+(c.speed || 1).toFixed(2)}배 → ${((c.end - c.start) / (c.speed || 1)).toFixed(1)}초`;
     const tools = document.createElement("div");
-    for (const [label, action] of [["▶ 재생", () => watch([i])], ["←", () => move(i, i - 1)], ["→", () => move(i, i + 1)], ["✕", () => { clips.splice(i, 1); draw(); }]]) {
+    for (const [label, action] of [["▶ 재생", () => watch([i])], ["✕", () => { clips.splice(i, 1); draw(); }]]) {
       const b = document.createElement("button");
       b.textContent = label;
       b.onclick = action;
