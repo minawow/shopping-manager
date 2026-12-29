@@ -14,6 +14,7 @@
   .panel{flex:none;display:flex;flex-direction:column;gap:8px;padding:10px 16px;border-top:1px solid #262a36}
   button,select,input{background:#1b1f2a;color:inherit;border:1px solid #343a4a;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
   button.main{background:#7c3aed;border-color:#7c3aed;font-weight:bold}
+  #preview{background:#059669;border-color:#059669;min-width:130px}
   button.on{border-color:#a78bfa;background:#2a2145}
   input[type=number]{width:80px}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
@@ -49,9 +50,9 @@
       <div id="range"></div><div class="handle" id="h1"></div><div class="handle" id="h2"></div><div id="head"></div>
     </div>
     <div class="row">
+      <button id="preview" class="main">▶ 구간 재생</button>
       <button id="setStart">시작 지정 (I)</button><input type="number" id="start" step="0.1" min="0" value="0">
       <button id="setEnd">끝 지정 (O)</button><input type="number" id="end" step="0.1" min="0" value="0">
-      <button id="preview">구간 보기</button>
       <button id="cut" class="main">✂ 자르기</button>
     </div>
   </div>
