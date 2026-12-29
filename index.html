@@ -59,6 +59,8 @@
   .clip button{padding:4px 12px;margin-right:6px}
   .muted{color:var(--sub);font-size:13px}
   #status{word-break:break-all;color:#0a8f68}
+  .error{color:#d6336c;font-weight:bold;white-space:pre-wrap;word-break:break-all}
+  .error:empty{display:none}
 </style>
 </head>
 <body>
@@ -80,6 +82,7 @@
 <div class="script">
   <p class="muted">유튜브·인스타·틱톡 등 <b>레퍼런스 영상 링크</b>를 넣으면 영상 속 <b>말소리</b>를 글로 적어 드려요.</p>
   <div class="search"><span>🔗</span><input id="ref" placeholder="레퍼런스 영상 주소를 붙여 넣기"><button id="dictate" class="dark">받아쓰기</button></div>
+  <div id="refError" class="error" role="alert"></div>
   <div class="muted" id="refTitle"></div>
   <textarea id="refText" placeholder="받아 적은 대본이 여기에 나와요. 틀린 글자는 바로 고칠 수 있어요."></textarea>
   <div class="row" style="justify-content:flex-start"><button id="copy" class="dark">📋 복사하기</button><span class="muted" id="count"></span></div>
@@ -96,6 +99,7 @@
     <button class="pill" data-search="https://www.tiktok.com/search/video?q=">🎬 틱톡</button>
   </div>
   <div class="search"><span>🔗</span><input id="link" placeholder="마음에 드는 영상의 '링크 복사'를 여기에 붙여 넣기"><button id="get" class="main">⬇ 가져오기</button></div>
+  <div id="getError" class="error" role="alert"></div>
 </div>
 </section>
 <section id="view-edit" hidden>
@@ -171,6 +175,8 @@ function show(data) {
   if (data.music.includes(chosen)) $("music").value = chosen;
 }
 
+// 알림창은 앱 안 브라우저에서 안 보이므로 화면에 직접 적는다
+const why = e => e.message === "Failed to fetch" ? "프로그램 서버에 연결하지 못했어요. 새로고침(F5) 후 다시 눌러 주세요." : e.message;
 const run = promise => promise.catch(e => $("status").textContent = e.message);
 $("refresh").onclick = () => run(api("/api/list").then(show));
 $("pick").onclick = () => run(api("/api/folder", {}).then(show));
@@ -374,6 +380,7 @@ document.querySelectorAll("[data-search]").forEach(b => b.onclick = () => {
 $("get").onclick = async () => {
   if (!$("link").value.trim()) return $("link").focus();
   $("get").disabled = true;
+  $("getError").textContent = "";
   $("get").textContent = "받는 중…";
   try {
     show(await api("/api/download", {text: $("link").value}));
@@ -381,7 +388,7 @@ $("get").onclick = async () => {
     openView("edit");
     $("get").textContent = "⬇ 가져오기";
   } catch (e) {
-    alert(e.message);
+    $("getError").textContent = why(e);
     $("get").textContent = "⬇ 가져오기";
   }
   $("get").disabled = false;
@@ -413,6 +420,7 @@ keepScript();
 $("dictate").onclick = async () => {
   if (!$("ref").value.trim()) return $("ref").focus();
   $("dictate").disabled = true;
+  $("refError").textContent = "";
   $("dictate").textContent = "받아 적는 중…";
   try {
     const d = await api("/api/script", {text: $("ref").value});
@@ -420,7 +428,7 @@ $("dictate").onclick = async () => {
     $("refText").value = d.text || "(말소리를 찾지 못했어요)";
     keepScript();
   } catch (e) {
-    alert(e.message);
+    $("refError").textContent = why(e);
   }
   $("dictate").disabled = false;
   $("dictate").textContent = "받아쓰기";
