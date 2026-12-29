@@ -15,6 +15,9 @@
   .page{flex:1;min-width:0}
   section[hidden]{display:none}
   h1{font-size:22px;margin:24px 28px 0;text-align:center}
+  .script{display:flex;flex-direction:column;gap:12px;max-width:900px;margin:0 auto;padding:12px 28px 28px}
+  textarea{width:100%;height:max(calc(100vh - 340px),260px);resize:vertical;border:1px solid var(--line);border-radius:16px;padding:18px 20px;font:16px/2.1 inherit;font-family:inherit;box-shadow:var(--shadow)}
+  textarea:focus{outline:3px solid #ffc80066;border-color:var(--sun)}
   .logo small{font-size:14px;color:#e0a800;margin-left:4px;letter-spacing:0}
   button,select,input{background:#fff;color:inherit;border:1px solid var(--line);border-radius:999px;padding:8px 16px;font:inherit}
   button,select{cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s}
@@ -61,8 +64,9 @@
 <body>
 <nav>
   <span class="logo">쇼핑매니저<small>studio</small></span>
-  <button class="menu on" data-view="edit">✂️ 영상 편집</button>
+  <button class="menu on" data-view="script">📝 원본영상 대본 보기</button>
   <button class="menu" data-view="source">🔍 소스 찾기</button>
+  <button class="menu" data-view="edit">✂️ 영상 편집</button>
   <div class="bottom">
     <span class="muted">소스 폴더</span>
     <span class="muted" id="folder"></span>
@@ -71,6 +75,16 @@
   </div>
 </nav>
 <div class="page">
+<section id="view-script">
+<h1>원본영상 대본 보기</h1>
+<div class="script">
+  <p class="muted">유튜브·인스타·틱톡 등 <b>레퍼런스 영상 링크</b>를 넣으면 영상 속 <b>말소리</b>를 글로 적어 드려요.</p>
+  <div class="search"><span>🔗</span><input id="ref" placeholder="레퍼런스 영상 주소를 붙여 넣기"><button id="dictate" class="dark">받아쓰기</button></div>
+  <div class="muted" id="refTitle"></div>
+  <textarea id="refText" placeholder="받아 적은 대본이 여기에 나와요. 틀린 글자는 바로 고칠 수 있어요."></textarea>
+  <div class="row" style="justify-content:flex-start"><button id="copy" class="dark">📋 복사하기</button><span class="muted" id="count"></span></div>
+</div>
+</section>
 <section id="view-source" hidden>
 <h1>소스 찾기</h1>
 <div class="row fetch">
@@ -84,7 +98,7 @@
   <div class="search"><span>🔗</span><input id="link" placeholder="마음에 드는 영상의 '링크 복사'를 여기에 붙여 넣기"><button id="get" class="main">⬇ 가져오기</button></div>
 </div>
 </section>
-<section id="view-edit">
+<section id="view-edit" hidden>
 <main>
   <aside id="files"></aside>
   <video id="player" controls muted></video>
@@ -243,7 +257,7 @@ $("length").oninput = () => +$("length").value > 0 && span() > 0 && setSpeed(spa
 $("speed").onchange = $("length").onchange = () => setSpeed(speedValue);
 $("reset").onclick = () => setSpeed(1);
 document.onkeydown = e => {
-  if (e.target.matches("input,select")) return;
+  if (e.target.matches("input,select,textarea")) return;
   if (e.code === "KeyI") $("setStart").click();
   if (e.code === "KeyO") $("setEnd").click();
 };
@@ -382,6 +396,41 @@ function openView(name) {
   scrollTo(0, 0);
 }
 document.querySelectorAll(".menu").forEach(b => b.onclick = () => openView(b.dataset.view));
+
+// 원본영상 대본: 다른 메뉴에 다녀오거나 새로고침해도 남아 있게 저장한다
+const saved = JSON.parse(localStorage.getItem("script") || "{}");
+$("ref").value = saved.url || "";
+$("refTitle").textContent = saved.title || "";
+$("refText").value = saved.text || "";
+function keepScript() {
+  const text = $("refText").value;
+  $("count").textContent = text ? `${text.trim().split("\n").length}줄 · 공백 빼고 ${text.replace(/\s/g, "").length}자` : "";
+  localStorage.setItem("script", JSON.stringify({url: $("ref").value, title: $("refTitle").textContent, text}));
+}
+$("refText").oninput = keepScript;
+keepScript();
+
+$("dictate").onclick = async () => {
+  if (!$("ref").value.trim()) return $("ref").focus();
+  $("dictate").disabled = true;
+  $("dictate").textContent = "받아 적는 중…";
+  try {
+    const d = await api("/api/script", {text: $("ref").value});
+    $("refTitle").textContent = "영상 제목: " + d.title;
+    $("refText").value = d.text || "(말소리를 찾지 못했어요)";
+    keepScript();
+  } catch (e) {
+    alert(e.message);
+  }
+  $("dictate").disabled = false;
+  $("dictate").textContent = "받아쓰기";
+};
+$("ref").onkeydown = e => { if (e.key === "Enter") $("dictate").click(); };
+$("copy").onclick = async () => {
+  await navigator.clipboard.writeText($("refText").value);
+  $("copy").textContent = "✅ 복사했어요";
+  setTimeout(() => $("copy").textContent = "📋 복사하기", 1500);
+};
 
 draw();
 $("refresh").click();

@@ -127,7 +127,7 @@ def download(text):
         raise ValueError("샤오홍슈, 더우인, 틱톡 영상 링크를 붙여 넣어 주세요.")
     try:
         done = subprocess.run(
-            ["yt-dlp", "--no-playlist", "--no-overwrites", "-S", "vcodec:h264", "--merge-output-format", "mp4",
+            ["yt-dlp", "--encoding", "utf-8", "--no-playlist", "--no-overwrites", "-S", "vcodec:h264", "--merge-output-format", "mp4",
              "-P", str(folder()), "-o", "%(title).50s [%(id)s].%(ext)s", "--", found[0]],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"}, creationflags=NOWINDOW)
@@ -137,6 +137,42 @@ def download(text):
         raise ValueError("10분이 지나도 못 받았어요.")
     if done.returncode:
         raise ValueError("받지 못했어요: " + done.stderr.strip()[-300:])
+
+
+MODEL = None
+MODEL_LOCK = threading.Lock()
+
+
+def script(text):
+    """영상 링크의 소리만 잠깐 받아서 이 컴퓨터에서 글로 받아 적는다."""
+    global MODEL
+    found = re.search(r"https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+", text)
+    host = (urlparse(found[0]).hostname or "") if found else ""
+    if "." not in host or re.fullmatch(r"[\d.]+", host) or host.endswith((".local", ".localhost")):
+        raise ValueError("영상 주소를 붙여 넣어 주세요.")
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        raise ValueError("받아쓰기 도구가 없어요. 명령창에서 pip install faster-whisper 를 실행해 주세요.")
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            done = subprocess.run(
+                ["yt-dlp", "--encoding", "utf-8", "--no-playlist", "-f", "ba/b", "--max-filesize", "500M", "--no-simulate",
+                 "--print", "title", "-P", tmp, "-o", "sound.%(ext)s", "--", found[0]],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
+                env={**os.environ, "PYTHONIOENCODING": "utf-8"}, creationflags=NOWINDOW)
+        except FileNotFoundError:
+            raise ValueError("다운로드 도구(yt-dlp)가 이 컴퓨터에 없어요.")
+        except subprocess.TimeoutExpired:
+            raise ValueError("10분이 지나도 못 받았어요.")
+        files = list(Path(tmp).glob("sound.*"))
+        if done.returncode or not files:
+            raise ValueError("영상을 열지 못했어요: " + done.stderr.strip()[-300:])
+        with MODEL_LOCK:
+            MODEL = MODEL or WhisperModel("small", device="cpu", compute_type="int8")
+            parts, _ = MODEL.transcribe(str(files[0]), vad_filter=True)
+            lines = [p.text.strip() for p in parts if p.text.strip()]
+    return {"title": done.stdout.strip(), "text": "\n".join(lines)}
 
 
 def pick_folder():
@@ -215,13 +251,15 @@ class Handler(BaseHTTPRequestHandler):
                 if path:
                     set_folder(path)
                 return self.send_json(scan())
+            if self.path == "/api/script":
+                return self.send_json(script(data["text"]))
             if self.path == "/api/download":
                 download(data["text"])
                 return self.send_json(scan())
             if self.path == "/api/render":
                 return self.send_json({"file": render(data["clips"], data.get("music"), data.get("sound", True))})
             self.send_error(404)
-        except (ValueError, KeyError, TypeError, OSError) as e:
+        except (ValueError, KeyError, TypeError, OSError, RuntimeError) as e:
             self.send_json({"error": str(e)}, 400)
 
 
