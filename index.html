@@ -22,6 +22,11 @@
   .clip{flex:0 0 160px;background:#1b1f2a;border:1px solid #7c3aed;border-radius:8px;padding:8px;cursor:grab}
   .clip div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .muted{color:#8b91a3}
+  #bar{position:relative;width:100%;height:84px;flex:none;background:#000;border-radius:8px;cursor:pointer;touch-action:none;user-select:none}
+  #frames{display:flex;width:100%;height:100%;pointer-events:none}
+  #range{position:absolute;top:0;bottom:0;background:#7c3aed44;border-block:3px solid #a78bfa;box-sizing:border-box;pointer-events:none}
+  .handle{position:absolute;top:0;bottom:0;width:14px;margin-left:-7px;background:#a78bfa;border-radius:4px;cursor:ew-resize}
+  #head{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;pointer-events:none}
   #status{word-break:break-all}
 </style>
 </head>
@@ -36,6 +41,10 @@
   <aside id="files"></aside>
   <section>
     <video id="player" controls></video>
+    <div id="bar" title="누르면 그 위치로, 보라색 손잡이를 끌면 시작·끝이 바뀝니다">
+      <canvas id="frames" width="1600" height="90"></canvas>
+      <div id="range"></div><div class="handle" id="h1"></div><div class="handle" id="h2"></div><div id="head"></div>
+    </div>
     <div class="row">
       <button id="setStart">시작 지정 (I)</button><input type="number" id="start" step="0.1" min="0" value="0">
       <button id="setEnd">끝 지정 (O)</button><input type="number" id="end" step="0.1" min="0" value="0">
@@ -57,7 +66,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const player = $("player");
-let current = null, clips = [], stopAt = null, dragged = null;
+let current = null, clips = JSON.parse(localStorage.getItem("clips") || "[]"), stopAt = null, dragged = null;
 const media = file => "/media?file=" + encodeURIComponent(file);
 
 async function api(url, body) {
@@ -78,6 +87,7 @@ function show(data) {
       current = file;
       stopAt = null;
       player.src = media(file);
+      strip(media(file));
       $("start").value = $("end").value = 0;
       [...$("files").children].forEach(x => x.className = x === b ? "on" : "");
     };
@@ -93,10 +103,69 @@ const run = promise => promise.catch(e => $("status").textContent = e.message);
 $("refresh").onclick = () => run(api("/api/list").then(show));
 $("pick").onclick = () => run(api("/api/folder", {}).then(show));
 
-player.onloadedmetadata = () => $("end").value = player.duration.toFixed(1);
-player.ontimeupdate = () => { if (stopAt !== null && player.currentTime >= stopAt) { player.pause(); stopAt = null; } };
-$("setStart").onclick = () => $("start").value = player.currentTime.toFixed(1);
-$("setEnd").onclick = () => $("end").value = player.currentTime.toFixed(1);
+player.onloadedmetadata = () => { $("end").value = player.duration.toFixed(1); paint(); };
+
+// 펼친 재생 바
+let stripJob = 0;
+async function strip(src) {
+  const job = ++stripJob, canvas = $("frames"), g = canvas.getContext("2d");
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  const v = document.createElement("video");
+  v.muted = true;
+  v.preload = "auto";
+  const wait = name => new Promise((ok, no) => { v.addEventListener(name, ok, {once: true}); v.addEventListener("error", no, {once: true}); });
+  try {
+    const loaded = wait("loadeddata");
+    v.src = src;
+    await loaded;
+    const width = 90 * v.videoWidth / v.videoHeight, count = Math.ceil(canvas.width / width);
+    for (let i = 0; i < count && job === stripJob; i++) {
+      const seeked = wait("seeked");
+      v.currentTime = Math.min((i + .5) * width / canvas.width, 1) * Math.max(v.duration - .05, 0);
+      await seeked;
+      if (job === stripJob) g.drawImage(v, i * width, 0, width, 90);
+    }
+  } catch {}
+}
+
+function paint() {
+  const d = player.duration;
+  if (!d) return;
+  const at = t => Math.max(0, Math.min(t / d, 1)) * 100 + "%";
+  const start = +$("start").value, end = +$("end").value;
+  $("h1").style.left = at(start);
+  $("h2").style.left = at(end);
+  $("range").style.left = at(start);
+  $("range").style.width = `calc(${at(Math.max(end, start))} - ${at(start)})`;
+  $("head").style.left = at(player.currentTime);
+}
+
+let holding = null;
+function scrub(e) {
+  const box = $("bar").getBoundingClientRect();
+  let t = Math.max(0, Math.min((e.clientX - box.left) / box.width, 1)) * player.duration;
+  if (holding === "h1") t = Math.min(t, Math.max(+$("end").value - .1, 0));
+  if (holding === "h2") t = Math.max(t, +$("start").value + .1);
+  if (holding === "h1") $("start").value = t.toFixed(1);
+  if (holding === "h2") $("end").value = Math.min(t, player.duration).toFixed(1);
+  player.currentTime = t;
+  paint();
+}
+$("bar").onpointerdown = e => {
+  if (!player.duration) return;
+  holding = e.target.classList.contains("handle") ? e.target.id : "seek";
+  stopAt = null;
+  player.pause();
+  $("bar").setPointerCapture(e.pointerId);
+  scrub(e);
+};
+$("bar").onpointermove = e => holding && scrub(e);
+$("bar").onpointerup = $("bar").onpointercancel = () => holding = null;
+$("start").oninput = $("end").oninput = paint;
+player.onseeked = paint;
+player.ontimeupdate = () => { paint(); if (stopAt !== null && player.currentTime >= stopAt) { player.pause(); stopAt = null; } };
+$("setStart").onclick = () => { $("start").value = player.currentTime.toFixed(1); paint(); };
+$("setEnd").onclick = () => { $("end").value = player.currentTime.toFixed(1); paint(); };
 $("preview").onclick = () => { if (current) { player.currentTime = +$("start").value; stopAt = +$("end").value; player.play(); } };
 document.onkeydown = e => {
   if (e.target.matches("input,select")) return;
@@ -119,6 +188,7 @@ function move(from, to) {
 }
 
 function draw() {
+  localStorage.setItem("clips", JSON.stringify(clips));
   $("total").textContent = clips.reduce((s, c) => s + c.end - c.start, 0).toFixed(1) + "초";
   $("timeline").replaceChildren(...clips.map((c, i) => {
     const card = document.createElement("div");
@@ -152,6 +222,7 @@ $("render").onclick = async () => {
   $("render").disabled = false;
 };
 
+draw();
 $("refresh").click();
 </script>
 </body>
