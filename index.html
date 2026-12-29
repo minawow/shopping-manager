@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>쇼핑 매니저</title>
+<style>
+  body{margin:0;background:#0f1117;color:#e8eaf0;font:14px/1.5 "Malgun Gothic",sans-serif;display:flex;flex-direction:column;height:100vh}
+  header{display:flex;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid #262a36}
+  header b{font-size:17px;margin-right:auto}
+  main{flex:1;display:flex;min-height:0}
+  aside{width:260px;overflow:auto;border-right:1px solid #262a36;padding:8px}
+  aside button{display:block;width:100%;text-align:left;margin-bottom:4px;word-break:break-all}
+  section{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;min-width:0;overflow:auto}
+  video{flex:1;min-height:180px;max-width:100%;background:#000}
+  button,select,input{background:#1b1f2a;color:inherit;border:1px solid #343a4a;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
+  button.main{background:#7c3aed;border-color:#7c3aed;font-weight:bold}
+  button.on{border-color:#a78bfa;background:#2a2145}
+  input[type=number]{width:80px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+  footer{border-top:1px solid #262a36;padding:10px 16px}
+  #timeline{display:flex;gap:8px;overflow-x:auto;min-height:86px;padding:8px 0}
+  .clip{flex:0 0 160px;background:#1b1f2a;border:1px solid #7c3aed;border-radius:8px;padding:8px;cursor:grab}
+  .clip div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .muted{color:#8b91a3}
+  #status{word-break:break-all}
+</style>
+</head>
+<body>
+<header>
+  <b>쇼핑 매니저</b>
+  <span class="muted" id="folder"></span>
+  <button id="pick">소스 폴더 선택</button>
+  <button id="refresh">새로고침</button>
+</header>
+<main>
+  <aside id="files"></aside>
+  <section>
+    <video id="player" controls></video>
+    <div class="row">
+      <button id="setStart">시작 지정 (I)</button><input type="number" id="start" step="0.1" min="0" value="0">
+      <button id="setEnd">끝 지정 (O)</button><input type="number" id="end" step="0.1" min="0" value="0">
+      <button id="preview">구간 보기</button>
+      <button id="cut" class="main">✂ 자르기</button>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="row" style="justify-content:flex-start">
+    <span>타임라인 <span class="muted" id="total">0.0초</span></span>
+    <label>음악 <select id="music"></select></label>
+    <label><input type="checkbox" id="sound" checked> 원본 소리</label>
+    <button id="render" class="main">합치기</button>
+    <span id="status"></span>
+  </div>
+  <div id="timeline"></div>
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+const player = $("player");
+let current = null, clips = [], stopAt = null, dragged = null;
+const media = file => "/media?file=" + encodeURIComponent(file);
+
+async function api(url, body) {
+  const res = await fetch(url, body && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+
+function show(data) {
+  $("folder").textContent = data.folder;
+  $("files").replaceChildren(...data.videos.map(file => {
+    const b = document.createElement("button");
+    b.textContent = file.split("/").pop();
+    b.title = file;
+    b.className = file === current ? "on" : "";
+    b.onclick = () => {
+      current = file;
+      stopAt = null;
+      player.src = media(file);
+      $("start").value = $("end").value = 0;
+      [...$("files").children].forEach(x => x.className = x === b ? "on" : "");
+    };
+    return b;
+  }));
+  if (!data.videos.length) $("files").textContent = "영상이 없어요. 폴더를 고르거나 영상을 넣고 새로고침하세요.";
+  const chosen = $("music").value;
+  $("music").replaceChildren(new Option("없음", ""), ...data.music.map(f => new Option(f, f)));
+  if (data.music.includes(chosen)) $("music").value = chosen;
+}
+
+const run = promise => promise.catch(e => $("status").textContent = e.message);
+$("refresh").onclick = () => run(api("/api/list").then(show));
+$("pick").onclick = () => run(api("/api/folder", {}).then(show));
+
+player.onloadedmetadata = () => $("end").value = player.duration.toFixed(1);
+player.ontimeupdate = () => { if (stopAt !== null && player.currentTime >= stopAt) { player.pause(); stopAt = null; } };
+$("setStart").onclick = () => $("start").value = player.currentTime.toFixed(1);
+$("setEnd").onclick = () => $("end").value = player.currentTime.toFixed(1);
+$("preview").onclick = () => { if (current) { player.currentTime = +$("start").value; stopAt = +$("end").value; player.play(); } };
+document.onkeydown = e => {
+  if (e.target.matches("input,select")) return;
+  if (e.code === "KeyI") $("setStart").click();
+  if (e.code === "KeyO") $("setEnd").click();
+};
+
+$("cut").onclick = () => {
+  const start = +$("start").value, end = +$("end").value;
+  if (!current || !(start >= 0 && end > start)) return $("status").textContent = "영상을 고르고, 끝이 시작보다 뒤가 되게 지정해 주세요.";
+  clips.push({file: current, start, end});
+  $("status").textContent = "";
+  draw();
+};
+
+function move(from, to) {
+  if (to < 0 || to >= clips.length) return;
+  clips.splice(to, 0, ...clips.splice(from, 1));
+  draw();
+}
+
+function draw() {
+  $("total").textContent = clips.reduce((s, c) => s + c.end - c.start, 0).toFixed(1) + "초";
+  $("timeline").replaceChildren(...clips.map((c, i) => {
+    const card = document.createElement("div");
+    card.className = "clip";
+    card.draggable = true;
+    const name = document.createElement("div");
+    name.textContent = `${i + 1}. ${c.file.split("/").pop()}`;
+    const time = document.createElement("div");
+    time.className = "muted";
+    time.textContent = `${c.start.toFixed(1)} ~ ${c.end.toFixed(1)}초`;
+    const tools = document.createElement("div");
+    for (const [label, action] of [["◀", () => move(i, i - 1)], ["▶", () => move(i, i + 1)], ["✕", () => { clips.splice(i, 1); draw(); }]]) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.onclick = action;
+      tools.append(b);
+    }
+    card.append(name, time, tools);
+    card.ondragstart = e => { dragged = i; e.dataTransfer.setData("text/plain", i); };
+    card.ondragover = e => e.preventDefault();
+    card.ondrop = e => { e.preventDefault(); if (dragged !== null) move(dragged, i); dragged = null; };
+    return card;
+  }));
+}
+
+$("render").onclick = async () => {
+  $("render").disabled = true;
+  $("status").textContent = "합치는 중…";
+  await run(api("/api/render", {clips, music: $("music").value, sound: $("sound").checked})
+    .then(d => $("status").textContent = "완성: " + d.file));
+  $("render").disabled = false;
+};
+
+$("refresh").click();
+</script>
+</body>
+</html>
