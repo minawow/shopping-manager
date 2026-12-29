@@ -4,70 +4,85 @@
 <meta charset="utf-8">
 <title>쇼핑 매니저</title>
 <style>
-  body{margin:0;background:#0f1117;color:#e8eaf0;font:14px/1.5 "Malgun Gothic",sans-serif;display:flex;flex-direction:column;min-height:100vh}
-  header{display:flex;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid #262a36}
-  header b{font-size:17px;margin-right:auto}
-  main{flex:none;display:flex;height:max(calc(100vh - 300px),360px)}
-  aside{width:210px;flex:none;overflow:auto;border-right:1px solid #262a36;padding:8px}
-  aside button{display:block;width:100%;text-align:left;margin-bottom:4px;word-break:break-all}
-  video{flex:1;height:100%;min-width:0;background:#000}
-  .panel{flex:none;display:flex;flex-direction:column;gap:8px;padding:10px 16px;border-top:1px solid #262a36}
-  button,select,input{background:#1b1f2a;color:inherit;border:1px solid #343a4a;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
-  button.main{background:#7c3aed;border-color:#7c3aed;font-weight:bold}
-  #preview{background:#059669;border-color:#059669;min-width:130px}
-  button.on{border-color:#a78bfa;background:#2a2145}
-  input[type=number]{width:80px}
-  input[type=range]{width:min(420px,40vw);padding:0}
-  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
-  footer{border-top:2px solid #343a4a;padding:8px 16px;flex:none}
-  #timeline{display:flex;gap:8px;overflow-x:auto;min-height:190px;padding:8px 0}
-  #timeline:empty::before{content:"✂ 자르기를 누르면 여기에 장면이 들어옵니다";flex:1;display:flex;align-items:center;justify-content:center;border:2px dashed #4a5166;border-radius:8px;color:#8b91a3;font-size:17px}
-  .clip{flex:0 0 200px;min-width:0;background:#1b1f2a;border:1px solid #7c3aed;border-radius:8px;padding:8px;cursor:grab}
-  .clip div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  .muted{color:#8b91a3}
-  .fetch{justify-content:flex-start;padding:8px 16px;border-bottom:1px solid #262a36}
-  #word{width:220px}
-  #link{flex:1;min-width:260px}
-  .clip.playing{border-color:#10b981;box-shadow:0 0 0 2px #10b981}
-  .clip video{display:block;width:100%;height:240px;flex:none;object-fit:contain;pointer-events:none}
-  #bar{position:relative;width:100%;height:110px;flex:none;background:#000;border-radius:8px;cursor:pointer;touch-action:none;user-select:none}
-  #frames{display:flex;width:100%;height:100%;pointer-events:none}
-  #range{position:absolute;top:0;bottom:0;background:#7c3aed44;border-block:3px solid #a78bfa;box-sizing:border-box;pointer-events:none}
-  .handle{position:absolute;top:0;bottom:0;width:14px;margin-left:-7px;background:#a78bfa;border-radius:4px;cursor:ew-resize}
-  #head{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;pointer-events:none}
-  #status{word-break:break-all}
+  :root{--ink:#222;--sub:#8a8f98;--line:#e6e8ec;--soft:#f7f8fa;--sun:#ffc800;--sun-soft:#fff6d1;--shadow:0 2px 12px #0000000d}
+  *{box-sizing:border-box}
+  body{margin:0;background:#fff;color:var(--ink);font:14px/1.5 "Pretendard","Malgun Gothic",sans-serif;display:flex;flex-direction:column;min-height:100vh}
+  header{display:flex;gap:10px;align-items:center;padding:14px 28px;border-bottom:1px solid var(--line)}
+  .logo{font-size:24px;font-weight:900;color:var(--sun);letter-spacing:-1px;margin-right:auto}
+  .logo small{font-size:14px;color:#e0a800;margin-left:4px;letter-spacing:0}
+  button,select,input{background:#fff;color:inherit;border:1px solid var(--line);border-radius:999px;padding:8px 16px;font:inherit}
+  button,select{cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s}
+  button:hover{transform:translateY(-1px);box-shadow:0 4px 14px #00000017;border-color:#d5d8de}
+  button:disabled{opacity:.5;cursor:wait}
+  input:focus,select:focus,button:focus-visible{outline:3px solid #ffc80066;border-color:var(--sun)}
+  input[type=checkbox]{accent-color:var(--sun);width:16px;height:16px;vertical-align:middle}
+  button.main{background:var(--sun);border-color:var(--sun);font-weight:bold}
+  button.dark{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:bold}
+  #preview{background:#12b886;border-color:#12b886;color:#fff;min-width:140px}
+  input[type=number]{width:88px;text-align:center}
+  input[type=range]{width:min(420px,40vw);padding:0;border:0;accent-color:var(--sun)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+  .fetch{flex-direction:column;gap:10px;padding:16px 28px 14px}
+  .search{display:flex;align-items:center;gap:10px;width:100%;max-width:1200px;border:1px solid var(--line);border-radius:16px;padding:6px 8px 6px 18px;box-shadow:var(--shadow)}
+  .search:focus-within{border-color:var(--sun)}
+  .search input{flex:1;min-width:0;border:0;outline:0;font-size:16px;padding:8px 0}
+  .pill{padding:9px 20px}
+  main{flex:none;display:flex;gap:16px;padding:0 28px;height:max(calc(100vh - 420px),360px)}
+  aside{width:240px;flex:none;overflow:auto;background:var(--soft);border-radius:16px;padding:10px;color:var(--sub)}
+  aside button{display:block;width:100%;text-align:left;margin-bottom:8px;border-radius:12px;padding:10px 12px;word-break:break-all;color:var(--ink)}
+  aside button.on{border-color:var(--sun);background:var(--sun-soft);font-weight:bold}
+  video{flex:1;height:100%;min-width:0;background:#111;border-radius:16px}
+  .panel{flex:none;display:flex;flex-direction:column;gap:12px;padding:16px 28px}
+  #bar{position:relative;width:100%;height:110px;flex:none;background:var(--soft);border:1px solid var(--line);border-radius:12px;cursor:pointer;touch-action:none;user-select:none}
+  #frames{display:flex;width:100%;height:100%;pointer-events:none;border-radius:12px}
+  #range{position:absolute;top:0;bottom:0;background:#ffc80040;border-block:4px solid var(--sun);pointer-events:none}
+  .handle{position:absolute;top:-3px;bottom:-3px;width:16px;margin-left:-8px;background:var(--sun);border:2px solid #fff;border-radius:8px;box-shadow:0 2px 8px #0004;cursor:ew-resize}
+  #head{position:absolute;top:-7px;bottom:-7px;width:3px;margin-left:-1px;background:#ff5a5f;border-radius:2px;pointer-events:none}
+  footer{flex:none;padding:16px 28px 28px;border-top:8px solid var(--soft)}
+  footer h2{font-size:19px;margin:0 8px 0 0}
+  #timeline{display:flex;gap:14px;overflow-x:auto;min-height:190px;padding:14px 2px}
+  #timeline:empty::before{content:"✂️ 자르기를 누르면 여기에 장면이 들어옵니다";flex:1;display:flex;align-items:center;justify-content:center;border:2px dashed #ffd84d;background:#fffcef;border-radius:16px;color:#9a7b00;font-size:17px}
+  .clip{flex:0 0 200px;min-width:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:var(--shadow);cursor:grab}
+  .clip:hover{box-shadow:0 8px 24px #0000001f}
+  .clip.playing{border-color:#12b886;box-shadow:0 0 0 3px #12b886}
+  .clip video{display:block;width:100%;height:240px;flex:none;border-radius:10px;object-fit:contain;pointer-events:none}
+  .clip div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:4px}
+  .clip button{padding:4px 12px;margin-right:6px}
+  .muted{color:var(--sub);font-size:13px}
+  #status{word-break:break-all;color:#0a8f68}
 </style>
 </head>
 <body>
 <header>
-  <b>쇼핑 매니저</b>
+  <span class="logo">쇼핑매니저<small>studio</small></span>
   <span class="muted" id="folder"></span>
-  <button id="pick">소스 폴더 선택</button>
-  <button id="refresh">새로고침</button>
+  <button id="pick">📁 소스 폴더 선택</button>
+  <button id="refresh">🔄 새로고침</button>
 </header>
 <div class="row fetch">
-  <input id="word" placeholder="상품 검색어 (예: 地板修补蜡笔)">
-  <button data-search="https://translate.google.com/?sl=ko&tl=zh-CN&text=">중국어로 번역</button>
-  <button data-search="https://www.xiaohongshu.com/search_result?keyword=">샤오홍슈 검색</button>
-  <button data-search="https://www.douyin.com/search/">더우인 검색</button>
-  <button data-search="https://www.tiktok.com/search/video?q=">틱톡 검색</button>
-  <input id="link" placeholder="마음에 드는 영상의 '링크 복사'를 여기에 붙여 넣기">
-  <button id="get" class="main">⬇ 가져오기</button>
+  <div class="search"><span>🔍</span><input id="word" placeholder="상품 검색어를 입력하세요 (예: 地板修补蜡笔)">
+    <button class="pill" data-search="https://translate.google.com/?sl=ko&tl=zh-CN&text=">🌏 중국어로 번역</button></div>
+  <div class="row">
+    <button class="pill" data-search="https://www.xiaohongshu.com/search_result?keyword=">📕 샤오홍슈</button>
+    <button class="pill" data-search="https://www.douyin.com/search/">🎵 더우인</button>
+    <button class="pill" data-search="https://www.tiktok.com/search/video?q=">🎬 틱톡</button>
+  </div>
+  <div class="search"><span>🔗</span><input id="link" placeholder="마음에 드는 영상의 '링크 복사'를 여기에 붙여 넣기"><button id="get" class="main">⬇ 가져오기</button></div>
 </div>
 <main>
   <aside id="files"></aside>
   <video id="player" controls muted></video>
 </main>
 <div class="panel">
-    <div id="bar" title="누르면 그 위치로, 보라색 손잡이를 끌면 시작·끝이 바뀝니다">
+    <div id="bar" title="누르면 그 위치로, 노란색 손잡이를 끌면 시작·끝이 바뀝니다">
       <canvas id="frames" width="1600" height="90"></canvas>
       <div id="range"></div><div class="handle" id="h1"></div><div class="handle" id="h2"></div><div id="head"></div>
     </div>
     <div class="row">
       <button id="preview" class="main">▶ 구간 재생</button>
-      <button id="setStart">시작 지정 (I)</button><input type="number" id="start" step="0.1" min="0" value="0">
-      <button id="setEnd">끝 지정 (O)</button><input type="number" id="end" step="0.1" min="0" value="0">
-      <button id="cut" class="main">✂ 자르기</button>
+      <button id="setStart">⇤ 시작 지정 (I)</button><input type="number" id="start" step="0.1" min="0" value="0">
+      <button id="setEnd">⇥ 끝 지정 (O)</button><input type="number" id="end" step="0.1" min="0" value="0">
+      <button id="cut" class="main">✂️ 자르기</button>
     </div>
     <div class="row">
       <span>속도</span>
@@ -79,11 +94,11 @@
   </div>
 <footer>
   <div class="row" style="justify-content:flex-start">
-    <span>타임라인 <span class="muted" id="total">0.0초</span></span>
-    <label>음악 <select id="music"></select></label>
+    <h2>타임라인</h2><span class="muted" id="total">0.0초</span>
+    <label>🎵 음악 <select id="music"></select></label>
     <label><input type="checkbox" id="sound"> 원본 소리</label>
     <button id="playAll">▶ 전체 재생</button>
-    <button id="render" class="main">합치기</button>
+    <button id="render" class="dark">✨ 합치기</button>
     <span id="status"></span>
   </div>
   <div id="timeline"></div>
