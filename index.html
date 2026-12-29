@@ -8,16 +8,17 @@
   header{display:flex;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid #262a36}
   header b{font-size:17px;margin-right:auto}
   main{flex:1;display:flex;min-height:0}
-  aside{width:260px;overflow:auto;border-right:1px solid #262a36;padding:8px}
+  aside{width:210px;flex:none;overflow:auto;border-right:1px solid #262a36;padding:8px}
   aside button{display:block;width:100%;text-align:left;margin-bottom:4px;word-break:break-all}
-  section{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;min-width:0;overflow:auto}
-  video{flex:1;min-height:180px;max-width:100%;background:#000}
+  video{flex:0 0 46%;height:100%;min-width:0;background:#000}
+  .panel{flex:1;display:flex;flex-direction:column;gap:12px;padding:12px 16px;min-width:0;overflow:auto}
+  #timeline{flex-wrap:wrap}
   button,select,input{background:#1b1f2a;color:inherit;border:1px solid #343a4a;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
   button.main{background:#7c3aed;border-color:#7c3aed;font-weight:bold}
   button.on{border-color:#a78bfa;background:#2a2145}
   input[type=number]{width:80px}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
-  footer{border-top:1px solid #262a36;padding:10px 16px}
+  footer{border-top:1px solid #262a36;padding-top:10px}
   #timeline{display:flex;gap:8px;overflow-x:auto;min-height:86px;padding:8px 0}
   .clip{flex:0 0 160px;background:#1b1f2a;border:1px solid #7c3aed;border-radius:8px;padding:8px;cursor:grab}
   .clip div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -39,8 +40,8 @@
 </header>
 <main>
   <aside id="files"></aside>
-  <section>
-    <video id="player" controls></video>
+  <video id="player" controls></video>
+  <div class="panel">
     <div id="bar" title="누르면 그 위치로, 보라색 손잡이를 끌면 시작·끝이 바뀝니다">
       <canvas id="frames" width="1600" height="90"></canvas>
       <div id="range"></div><div class="handle" id="h1"></div><div class="handle" id="h2"></div><div id="head"></div>
@@ -51,8 +52,6 @@
       <button id="preview">구간 보기</button>
       <button id="cut" class="main">✂ 자르기</button>
     </div>
-  </section>
-</main>
 <footer>
   <div class="row" style="justify-content:flex-start">
     <span>타임라인 <span class="muted" id="total">0.0초</span></span>
@@ -63,6 +62,8 @@
   </div>
   <div id="timeline"></div>
 </footer>
+  </div>
+</main>
 <script>
 const $ = id => document.getElementById(id);
 const player = $("player");
