@@ -71,6 +71,15 @@ def has_audio(path):
     return bool(done.stdout.strip())
 
 
+def tempo(speed):
+    """atempo 는 0.5배 아래를 못 해서 여러 번 나눠 건다."""
+    steps = []
+    while speed < 0.5:
+        steps.append(0.5)
+        speed /= 0.5
+    return ",".join(f"atempo={s}" for s in [*steps, speed])
+
+
 def render(clips, music, keep_sound):
     if not clips:
         raise ValueError("타임라인이 비어 있어요.")
@@ -86,14 +95,14 @@ def render(clips, music, keep_sound):
             if not 0 <= start < end:
                 raise ValueError("시작과 끝 시간을 확인해 주세요.")
             speed = float(clip.get("speed") or 1)
-            if not 0.5 <= speed <= 3:
-                raise ValueError("속도는 0.5배에서 3배까지예요.")
+            if not 0.1 <= speed <= 10:
+                raise ValueError("속도는 0.1배에서 10배까지예요.")
             args = ["-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(src)]
             sound = keep_sound and has_audio(src)
             if not sound:
                 args += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
             args += ["-map", "0:v:0", "-map", "0:a:0" if sound else "1:a:0", "-vf", f"setpts=PTS/{speed},{fit}",
-                     "-af", f"atempo={speed if sound else 1},apad", "-shortest", "-c:v", "libx264", "-preset", "veryfast",
+                     "-af", tempo(speed if sound else 1) + ",apad", "-shortest", "-c:v", "libx264", "-preset", "veryfast",
                      "-crf", "20", "-c:a", "aac", "-ar", "44100", "-ac", "2", str(tmp / f"{i:03}.mp4")]
             ffmpeg(*args)
         listing = tmp / "list.txt"

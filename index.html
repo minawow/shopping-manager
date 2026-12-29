@@ -17,6 +17,7 @@
   #preview{background:#059669;border-color:#059669;min-width:130px}
   button.on{border-color:#a78bfa;background:#2a2145}
   input[type=number]{width:80px}
+  input[type=range]{width:min(420px,40vw);padding:0}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
   footer{border-top:2px solid #343a4a;padding:8px 16px;flex:none}
   #timeline{display:flex;gap:8px;overflow-x:auto;min-height:190px;padding:8px 0}
@@ -53,8 +54,14 @@
       <button id="preview" class="main">▶ 구간 재생</button>
       <button id="setStart">시작 지정 (I)</button><input type="number" id="start" step="0.1" min="0" value="0">
       <button id="setEnd">끝 지정 (O)</button><input type="number" id="end" step="0.1" min="0" value="0">
-      <label>속도 <input type="number" id="speed" min="0.5" max="3" step="0.05" value="1">배</label>
       <button id="cut" class="main">✂ 자르기</button>
+    </div>
+    <div class="row">
+      <span>속도</span>
+      <input type="range" id="slider" min="-1" max="1" step="0.001" value="0">
+      <label><input type="number" id="speed" min="0.1" max="10" step="0.01" value="1"> 배</label>
+      <label>재생 시간 <input type="number" id="length" min="0.1" step="0.1"> 초</label>
+      <button id="reset">1배로</button>
     </div>
   </div>
 <footer>
@@ -107,7 +114,7 @@ const run = promise => promise.catch(e => $("status").textContent = e.message);
 $("refresh").onclick = () => run(api("/api/list").then(show));
 $("pick").onclick = () => run(api("/api/folder", {}).then(show));
 
-player.onloadedmetadata = () => { $("end").value = player.duration.toFixed(1); paint(); };
+player.onloadedmetadata = () => { player.playbackRate = speedValue; $("end").value = player.duration.toFixed(1); paint(); };
 
 // 펼친 재생 바
 let stripJob = 0;
@@ -133,6 +140,7 @@ async function strip(src) {
 }
 
 function paint() {
+  if (document.activeElement !== $("length")) $("length").value = span() > 0 ? +(span() / speedValue).toFixed(2) : "";
   const d = player.duration;
   if (!d) return;
   const at = t => Math.max(0, Math.min(t / d, 1)) * 100 + "%";
@@ -171,9 +179,22 @@ player.ontimeupdate = () => { paint(); if (stopAt !== null && player.currentTime
 $("setStart").onclick = () => { $("start").value = player.currentTime.toFixed(1); paint(); };
 $("setEnd").onclick = () => { $("end").value = player.currentTime.toFixed(1); paint(); };
 $("preview").onclick = () => { if (current) { player.currentTime = +$("start").value; player.playbackRate = rate(); stopAt = +$("end").value; player.play(); } };
-// 0.5~3배 사이로 맞춘다
-const rate = () => Math.round(Math.min(Math.max(+$("speed").value || 1, .5), 3) * 100) / 100;
-$("speed").onchange = () => player.playbackRate = $("speed").value = rate();
+// 속도: 배속과 재생 시간이 서로 맞물린다 (0.1~10배)
+let speedValue = 1;
+const rate = () => speedValue;
+const span = () => +$("end").value - +$("start").value;
+function setSpeed(value, from) {
+  speedValue = Math.round(Math.min(Math.max(value, .1), 10) * 10000) / 10000;
+  if (from !== "slider") $("slider").value = Math.log10(speedValue);
+  if (from !== "speed") $("speed").value = +speedValue.toFixed(2);
+  if (from !== "length") $("length").value = span() > 0 ? +(span() / speedValue).toFixed(2) : "";
+  player.playbackRate = speedValue;
+}
+$("slider").oninput = () => setSpeed(Math.round(10 ** $("slider").value * 100) / 100, "slider");
+$("speed").oninput = () => +$("speed").value > 0 && setSpeed(+$("speed").value, "speed");
+$("length").oninput = () => +$("length").value > 0 && span() > 0 && setSpeed(span() / +$("length").value, "length");
+$("speed").onchange = $("length").onchange = () => setSpeed(speedValue);
+$("reset").onclick = () => setSpeed(1);
 document.onkeydown = e => {
   if (e.target.matches("input,select")) return;
   if (e.code === "KeyI") $("setStart").click();
@@ -206,7 +227,7 @@ function draw() {
     name.textContent = `${i + 1}. ${c.file.split("/").pop()}`;
     const time = document.createElement("div");
     time.className = "muted";
-    time.textContent = `${c.start.toFixed(1)} ~ ${c.end.toFixed(1)}초 · ${c.speed || 1}배`;
+    time.textContent = `${c.start.toFixed(1)} ~ ${c.end.toFixed(1)}초 · ${+(c.speed || 1).toFixed(2)}배 → ${((c.end - c.start) / (c.speed || 1)).toFixed(1)}초`;
     const tools = document.createElement("div");
     for (const [label, action] of [["◀", () => move(i, i - 1)], ["▶", () => move(i, i + 1)], ["✕", () => { clips.splice(i, 1); draw(); }]]) {
       const b = document.createElement("button");
